@@ -4,6 +4,8 @@ import { isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Transaction, TransactionSummary } from '@/types/transaction';
 import { loadTransactions, saveTransactions, exportToCSV } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
+import { useTranslation } from 'react-i18next';
+import { LanguageToggle } from '@/components/LanguageToggle';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +21,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { toast } from 'sonner';
 
 const Index = () => {
+  const { t } = useTranslation();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>();
@@ -128,14 +131,15 @@ const Index = () => {
         {/* Header */}
         <header className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Expense Tracker</h1>
-            <p className="text-muted-foreground mt-1">Track your income and expenses</p>
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{t('app.title')}</h1>
+            <p className="text-muted-foreground mt-1">{t('app.subtitle')}</p>
           </div>
           <div className="flex gap-2">
+            <LanguageToggle />
             <ThemeToggle />
             <Button onClick={() => setIsDialogOpen(true)} className="gap-2">
               <Plus className="h-5 w-5" />
-              <span className="hidden sm:inline">Add Transaction</span>
+              <span className="hidden sm:inline">{t('transaction.add')}</span>
             </Button>
           </div>
         </header>

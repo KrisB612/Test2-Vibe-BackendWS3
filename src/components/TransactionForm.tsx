@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { Transaction, TransactionCategory, TransactionType } from '@/types/transaction';
+import { NewTransaction } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -44,7 +45,7 @@ type FormValues = z.infer<typeof formSchema>;
 
 interface TransactionFormProps {
   transaction?: Transaction;
-  onSubmit: (data: Omit<Transaction, 'id' | 'createdAt'>) => void;
+  onSubmit: (data: NewTransaction) => void;
   onCancel: () => void;
 }
 

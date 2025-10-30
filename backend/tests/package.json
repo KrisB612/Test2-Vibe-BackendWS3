@@ -1,0 +1,16 @@
+{
+  "name": "health-check-tests",
+  "version": "1.0.0",
+  "description": "Health check tests for the backend",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "vitest": "^1.0.0",
+    "supertest": "^6.3.3",
+    "@vitest/coverage-v8": "^1.0.0",
+    "@types/supertest": "^2.0.12"
+  }
+}

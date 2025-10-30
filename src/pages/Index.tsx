@@ -1,8 +1,8 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Transaction, TransactionSummary } from '@/types/transaction';
-import { loadTransactions, saveTransactions, exportToCSV } from '@/lib/storage';
+import { storage } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
 import { LanguageToggle } from '@/components/LanguageToggle';
@@ -19,10 +19,10 @@ import { MonthlyChart } from '@/components/MonthlyChart';
 import { FilterBar } from '@/components/FilterBar';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { toast } from 'sonner';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 const Index = () => {
   const { t } = useTranslation();
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>();
   const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
@@ -30,33 +30,68 @@ const Index = () => {
     to: undefined,
   });
   const [categoryFilter, setCategoryFilter] = useState('all');
+  
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    setTransactions(loadTransactions());
-  }, []);
+  // Query for transactions with filters
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['transactions', { dateRange, categoryFilter }],
+    queryFn: () => storage.loadTransactions({
+      from: dateRange.from?.toISOString(),
+      to: dateRange.to?.toISOString(),
+      category: categoryFilter === 'all' ? undefined : categoryFilter
+    })
+  });
 
+  // Mutations
+  const addMutation = useMutation({
+    mutationFn: (data: Omit<Transaction, 'id' | 'createdAt'>) => 
+      storage.saveTransaction(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      setIsDialogOpen(false);
+      toast.success('Transaction added successfully');
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Omit<Transaction, 'id' | 'createdAt'> }) => 
+      storage.updateTransaction(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      setIsDialogOpen(false);
+      setEditingTransaction(undefined);
+      toast.success('Transaction updated successfully');
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => storage.deleteTransaction(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      toast.success('Transaction deleted successfully');
+    }
+  });
+
+  const exportMutation = useMutation({
+    mutationFn: () => storage.exportToCSV({
+      from: dateRange.from?.toISOString(),
+      to: dateRange.to?.toISOString(),
+      category: categoryFilter === 'all' ? undefined : categoryFilter
+    }),
+    onSuccess: () => {
+      toast.success('Exported to CSV successfully');
+    }
+  });
+
+  // Filtering is now handled by the backend, but we still sort locally
   const filteredTransactions = useMemo(() => {
-    let filtered = [...transactions];
-
-    if (dateRange.from && dateRange.to) {
-      filtered = filtered.filter(t => {
-        const transactionDate = new Date(t.date);
-        return isWithinInterval(transactionDate, {
-          start: startOfDay(dateRange.from!),
-          end: endOfDay(dateRange.to!),
-        });
-      });
-    }
-
-    if (categoryFilter !== 'all') {
-      filtered = filtered.filter(t => t.category === categoryFilter);
-    }
-
-    return filtered.sort((a, b) => 
+    return [...transactions].sort((a, b) => 
       new Date(b.date).getTime() - new Date(a.date).getTime()
     );
-  }, [transactions, dateRange, categoryFilter]);
+  }, [transactions]);
 
+  // Calculate summary
   const summary: TransactionSummary = useMemo(() => {
     const totalIncome = filteredTransactions
       .filter(t => t.type === 'income')
@@ -74,40 +109,16 @@ const Index = () => {
   }, [filteredTransactions]);
 
   const handleAddTransaction = (data: Omit<Transaction, 'id' | 'createdAt'>) => {
-    const newTransaction: Transaction = {
-      ...data,
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    };
-
-    const updated = [...transactions, newTransaction];
-    setTransactions(updated);
-    saveTransactions(updated);
-    setIsDialogOpen(false);
-    toast.success('Transaction added successfully');
+    addMutation.mutate(data);
   };
 
   const handleUpdateTransaction = (data: Omit<Transaction, 'id' | 'createdAt'>) => {
     if (!editingTransaction) return;
-
-    const updated = transactions.map(t =>
-      t.id === editingTransaction.id
-        ? { ...t, ...data }
-        : t
-    );
-
-    setTransactions(updated);
-    saveTransactions(updated);
-    setIsDialogOpen(false);
-    setEditingTransaction(undefined);
-    toast.success('Transaction updated successfully');
+    updateMutation.mutate({ id: editingTransaction.id, data });
   };
 
   const handleDeleteTransaction = (id: string) => {
-    const updated = transactions.filter(t => t.id !== id);
-    setTransactions(updated);
-    saveTransactions(updated);
-    toast.success('Transaction deleted successfully');
+    deleteMutation.mutate(id);
   };
 
   const handleEdit = (transaction: Transaction) => {
@@ -116,8 +127,7 @@ const Index = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(filteredTransactions);
-    toast.success('Exported to CSV successfully');
+    exportMutation.mutate();
   };
 
   const handleDialogClose = () => {

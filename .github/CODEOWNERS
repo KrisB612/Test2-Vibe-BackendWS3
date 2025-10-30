@@ -1,0 +1,11 @@
+# Codeowners: request review from repo owner for important paths
+# See https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Require review for source code changes
+src/** @KrisB612
+
+# Require review for GitHub workflow and policy changes
+.github/** @KrisB612
+
+# Require review for package and build changes
+package.json @KrisB612

@@ -1,0 +1,52 @@
+name: Apply Branch Protection
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to protect'
+        required: true
+        default: 'main'
+
+jobs:
+  protect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Apply branch protection via API
+        uses: actions/github-script@v6
+        with:
+          github-token: ${{ secrets.ADMIN_GITHUB_TOKEN }}
+          script: |
+            const branch = context.payload.inputs.branch || 'main';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            const protection = {
+              required_status_checks: null,
+              enforce_admins: true,
+              required_pull_request_reviews: {
+                dismissal_restrictions: {},
+                dismiss_stale_reviews: true,
+                require_code_owner_reviews: true,
+                required_approving_review_count: 1
+              },
+              restrictions: null
+            };
+
+            core.info(`Applying branch protection to ${owner}/${repo}@${branch}`);
+
+            await github.request('PUT /repos/{owner}/{repo}/branches/{branch}/protection', {
+              owner,
+              repo,
+              branch,
+              required_status_checks: protection.required_status_checks,
+              enforce_admins: protection.enforce_admins,
+              required_pull_request_reviews: protection.required_pull_request_reviews,
+              restrictions: protection.restrictions
+            });
+
+            core.info('Branch protection applied successfully.');
